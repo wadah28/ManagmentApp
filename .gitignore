@@ -1,0 +1,17 @@
+# Sensible Daten
+/data/*
+!.data/.gitkeep
+
+# Env, logs, IDE files etc.
+.env
+users.json
+*.log
+
+# Node / vendor etc.
+node_modules/
+vendor/
+
+# mac/IDE files
+.DS_Store
+.idea/
+.vscode/
