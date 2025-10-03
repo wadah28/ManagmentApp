@@ -76,10 +76,11 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
       </form>
 
       <p class="text-center mt-3 mb-0">
-        <a href="#">Passwort vergessen?</a>
+        <a href="#">Passwort vergessen?</a><br>
+        <a href="home.php">Hauptseite</a>
       </p>
     </div>
-
+   
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script>
   </body>
 </html>
