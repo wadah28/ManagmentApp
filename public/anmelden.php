@@ -1,86 +1,91 @@
 <?php
-$error = "";
+// public/anmelden.php
+require_once __DIR__ . '/../includes/config.php';
+require_once __DIR__ . '/../includes/users_storage.php';
+require_once __DIR__ . '/../includes/functions.php';
+require_once __DIR__ . '/../includes/auth.php';
 
-$adminEmail = "admin@test.de";
-$adminPass  = "123456";
-$mitarbeiterEmail = "user@test.de";
-$mitarbeiterPass  = "654321";
+$error = '';
+$email = '';
 
-if ($_SERVER["REQUEST_METHOD"] === "POST") {
-  // Formulardaten holen
-  $email = $_POST['email'] ?? '';
-  $pass  = $_POST['password'] ?? '';
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $email = trim($_POST['email'] ?? '');
+    $pass  = $_POST['password'] ?? '';
 
-  // Validation 
-  if ($email === '') {
-    $error = 'Email darf nicht leer sein';
-  } elseif ($pass === '') {
-    $error = 'Passwort darf nicht leer sein';
-  }
-
-  // Auth
-  if ($error === '') {
-    if ($email === $adminEmail && $pass === $adminPass) {
-      header("Location: admin.php"); exit;
-    } elseif ($email === $mitarbeiterEmail && $pass === $mitarbeiterPass) {
-      header("Location: mitarbeiter.php"); exit;
+    if ($email === '') {
+        $error = 'Email darf nicht leer sein.';
+    } elseif ($pass === '') {
+        $error = 'Passwort darf nicht leer sein.';
     } else {
-      $error = "Falsche Anmeldedaten";
+        $users = load_users();
+        if (!isset($users[$email])) {
+            $error = 'Falsche Anmeldedaten.';
+        } else {
+            $stored = $users[$email]['password'];
+            $role   = $users[$email]['role'] ?? 'mitarbeiter';
+            $login_ok = false;
+
+            // 1) moderner Hash
+            $pw_to_check = $pass . (defined('PASSWORD_PEPPER') ? PASSWORD_PEPPER : '');
+            if (password_verify($pw_to_check, $stored)) {
+                $login_ok = true;
+                if (password_needs_rehash($stored, PASSWORD_DEFAULT)) {
+                    $users[$email]['password'] = password_hash($pw_to_check, PASSWORD_DEFAULT);
+                    save_users($users);
+                }
+            }
+            // 2) Legacy SHA-256 (hex 64) -> Migration
+            elseif (strlen($stored) === 64 && hash_equals($stored, hash('sha256', $pass))) {
+                // Rehash mit password_hash (inkl. Pepper optional)
+                $users[$email]['password'] = password_hash($pass . (defined('PASSWORD_PEPPER') ? PASSWORD_PEPPER : ''), PASSWORD_DEFAULT);
+                save_users($users);
+                $login_ok = true;
+            }
+
+            if ($login_ok) {
+                $_SESSION['user'] = ['email' => $email, 'role' => $role];
+                if ($role === 'admin') {
+                    header('Location: admin.php'); exit;
+                } else {
+                    header('Location: mitarbeiter.php'); exit;
+                }
+            } else {
+                $error = 'Falsche Anmeldedaten.';
+            }
+        }
     }
-  }
 }
 ?>
 <!doctype html>
 <html lang="de">
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Login</title>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Anmelden</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
-  </head>
-  <body class="d-flex align-items-center justify-content-center vh-100 bg-light">
+</head>
+<body class="d-flex align-items-center justify-content-center vh-100 bg-light">
+<div class="card shadow p-4" style="width: 22rem;">
+    <h3 class="text-center mb-3">Anmelden</h3>
 
-    <div class="card shadow p-4" style="width: 22rem;">
-      <h3 class="text-center mb-3">Anmelden</h3>
+    <?php if ($error !== ''): ?>
+        <div class="alert alert-danger py-2"><?= e($error) ?></div>
+    <?php endif; ?>
 
-      <?php if ($error !== ""): ?>
-        <div class="alert alert-danger py-2">
-          <?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?>
-        </div>
-      <?php endif; ?>
-
-      <form action="<?= htmlspecialchars($_SERVER['PHP_SELF'], ENT_QUOTES, 'UTF-8') ?>" method="post" novalidate>
+    <form action="<?= htmlspecialchars($_SERVER['PHP_SELF'], ENT_QUOTES, 'UTF-8') ?>" method="post" novalidate>
         <div class="mb-3">
-          <label for="email" class="form-label">Email-Adresse</label>
-          <input
-            type="email"
-            class="form-control"
-            id="email"
-            name="email"
-            placeholder="name@example.com"
-            required
-          >
+            <label for="email" class="form-label">Email-Adresse</label>
+            <input type="email" class="form-control" id="email" name="email" value="<?= e($email) ?>" placeholder="name@example.com" required>
         </div>
         <div class="mb-3">
-          <label for="password" class="form-label">Passwort</label>
-          <input
-            type="password"
-            class="form-control"
-            id="password"
-            name="password"      
-            placeholder="passwort"
-            required
-          >
+            <label for="password" class="form-label">Passwort</label>
+            <input type="password" class="form-control" id="password" name="password" placeholder="Dein Passwort" required>
         </div>
         <button type="submit" class="btn btn-primary w-100">Einloggen</button>
-      </form>
+    </form>
 
-      <p class="text-center mt-3 mb-0">
-        <a href="#">Passwort vergessen?</a><br>
-        <a href="home.php">Hauptseite</a>
-      </p>
-    </div>
-   
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script>
-  </body>
+    <p class="text-center mt-3 mb-0">
+        <a href="passVergessen.php">Passwort vergessen?</a>
+    </p>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script>
+</body>
 </html>
