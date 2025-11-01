@@ -13,9 +13,9 @@
       <h1 class="mb-4">Foto hinzufügen</h1>
 
       <div class="d-flex gap-2 mb-3">
-        <button id="btnPick" class="btn btn-outline-secondary" type="button">
-          📁 Foto auswählen
-        </button>
+        <!-- <button id="btnPick" class="btn btn-outline-secondary" type="button">
+           Foto auswählen
+        </button> -->
         <button id="btnCamera" class="btn btn-primary" type="button" data-bs-toggle="modal" data-bs-target="#cameraModal">
           📷 Kamera
         </button>
@@ -55,22 +55,22 @@
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
     <script>
-      const btnPick = document.getElementById("btnPick");
-      const fileInput = document.getElementById("fileInput");
+      // const btnPick = document.getElementById("btnPick");
+      // const fileInput = document.getElementById("fileInput");
       const preview = document.getElementById("preview");
       const video = document.getElementById("video");
       const btnSnap = document.getElementById("btnSnap");
 
       // 1) Normaler Dateipicker
-      btnPick.addEventListener("click", () => fileInput.click());
+      // btnPick.addEventListener("click", () => fileInput.click());
 
-      fileInput.addEventListener("change", () => {
-        const file = fileInput.files[0];
-        if (!file) return;
-        const url = URL.createObjectURL(file);
-        preview.src = url;
-        preview.classList.remove("d-none");
-      });
+      // fileInput.addEventListener("change", () => {
+      //   const file = fileInput.files[0];
+      //   if (!file) return;
+      //   const url = URL.createObjectURL(file);
+      //   preview.src = url;
+      //   preview.classList.remove("d-none");
+      // });
 
       // 2) Kamera starten, wenn Modal aufgeht
       const cameraModal = document.getElementById('cameraModal');
