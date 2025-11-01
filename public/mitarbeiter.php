@@ -1,36 +1,23 @@
 <!doctype html>
-<html lang="en">
+<html lang="de">
   <head>
     <meta charset="utf-8">
     <title>Foto hinzufügen</title>
-    <link
-      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
-      rel="stylesheet"
-    >
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
   </head>
   <body class="bg-light">
     <div class="container py-4">
       <h1 class="mb-4">Foto hinzufügen</h1>
 
-      <div class="d-flex gap-2 mb-3">
-        <button id="btnCamera" class="btn btn-primary" type="button" data-bs-toggle="modal" data-bs-target="#cameraModal">
-          📷 Kamera
-        </button>
-      </div>
-
-      <!-- Verstecktes file input: iPhone-Fallback -->
-      <input
-        id="fileInput"
-        type="file"
-        accept="image/*"
-        capture="environment"
-        class="d-none"
-      >
+      <!-- ⬇️ kein data-bs-toggle mehr -->
+      <button id="btnCamera" class="btn btn-primary" type="button">
+        📷 Kamera
+      </button>
 
       <!-- Vorschau -->
-      <img id="preview" class="img-fluid rounded d-none" alt="Preview">
+      <img id="preview" class="img-fluid rounded d-none mt-3" alt="Preview">
 
-      <!-- Kamera-Modal -->
+      <!-- Kamera-Modal (nur Desktop / Geräte mit Kamera) -->
       <div class="modal fade" id="cameraModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
           <div class="modal-content">
@@ -39,71 +26,91 @@
               <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Schließen"></button>
             </div>
             <div class="modal-body text-center">
-              <video id="video" autoplay playsinline class="w-100 bg-dark rounded" style="max-height: 320px;"></video>
+              <video id="video" autoplay playsinline class="w-100 bg-dark rounded d-none" style="max-height: 320px;"></video>
               <p id="noCamMsg" class="text-muted d-none mt-3">
-                Kamera nicht verfügbar – bitte Foto auswählen.
+                Keine Kamera verfügbar.
               </p>
             </div>
             <div class="modal-footer">
-              <button id="btnSnap" class="btn btn-primary" type="button">Foto aufnehmen</button>
+              <button id="btnSnap" class="btn btn-primary d-none" type="button">📸 Foto aufnehmen</button>
             </div>
           </div>
         </div>
       </div>
+
+      <!-- ⬇️ nur für PHONE -->
+      <input
+        id="mobileInput"
+        type="file"
+        accept="image/*"
+        capture="environment"
+        class="d-none"
+      >
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-
     <script>
-      const preview = document.getElementById("preview");
-      const video = document.getElementById("video");
-      const btnSnap = document.getElementById("btnSnap");
-      const fileInput = document.getElementById("fileInput");
-      const noCamMsg = document.getElementById("noCamMsg");
-      const cameraModal = document.getElementById('cameraModal');
+      const btnCamera   = document.getElementById("btnCamera");
+      const preview     = document.getElementById("preview");
+      const video       = document.getElementById("video");
+      const btnSnap     = document.getElementById("btnSnap");
+      const noCamMsg    = document.getElementById("noCamMsg");
+      const mobileInput = document.getElementById("mobileInput");
+      const cameraModal = document.getElementById("cameraModal");
+      let stream = null;
 
-      // Wenn User im Fallback ein Foto auswählt → anzeigen
-      fileInput.addEventListener("change", () => {
-        const file = fileInput.files[0];
+      // simple mobile check
+      const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+
+      // 1) button click
+      btnCamera.addEventListener("click", () => {
+        if (isMobile) {
+          // 📱 direkt nativen Dialog öffnen
+          mobileInput.click();
+        } else {
+          // 💻 Desktop: Modal öffnen
+          const modal = new bootstrap.Modal(cameraModal);
+          modal.show();
+        }
+      });
+
+      // 2) mobile selected photo
+      mobileInput.addEventListener("change", () => {
+        const file = mobileInput.files[0];
         if (!file) return;
         const url = URL.createObjectURL(file);
         preview.src = url;
         preview.classList.remove("d-none");
-        // Modal schließen, falls offen
-        const modal = bootstrap.Modal.getInstance(cameraModal);
-        if (modal) modal.hide();
       });
 
-      // Modal geöffnet → Kamera versuchen
-      cameraModal.addEventListener('shown.bs.modal', async () => {
-        // versuche getUserMedia
+      // 3) when modal shown -> try camera
+      cameraModal.addEventListener("shown.bs.modal", async () => {
+        // reset state
+        video.classList.add("d-none");
+        btnSnap.classList.add("d-none");
+        noCamMsg.classList.add("d-none");
+
         if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
           try {
-            const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+            stream = await navigator.mediaDevices.getUserMedia({
+              video: { facingMode: "environment" }
+            });
             video.srcObject = stream;
             video.classList.remove("d-none");
-            noCamMsg.classList.add("d-none");
+            btnSnap.classList.remove("d-none");
             return;
           } catch (err) {
-            // iOS über HTTP: hier landen wir meistens
-            console.log("getUserMedia failed:", err);
+            console.log("Kamera-Fehler:", err);
           }
         }
 
-        // Fallback: zeige Meldung und öffne Datei-Dialog vom Handy
-        video.classList.add("d-none");
+        // no camera on desktop
         noCamMsg.classList.remove("d-none");
-        // Direkt Dateiauswahl triggern (iPhone zeigt Kamera an)
-        fileInput.click();
       });
 
-      // Foto aus Video “schnappen” (nur wenn wir wirklich ein Video haben)
+      // 4) snapshot from video (desktop)
       btnSnap.addEventListener("click", () => {
-        if (!video.srcObject) {
-          // kein Stream → einfach Fallback nutzen
-          fileInput.click();
-          return;
-        }
+        if (!video.srcObject) return;
 
         const canvas = document.createElement("canvas");
         canvas.width = video.videoWidth;
@@ -117,15 +124,18 @@
         const modal = bootstrap.Modal.getInstance(cameraModal);
         modal.hide();
 
-        // Kamera stoppen
-        const stream = video.srcObject;
-        if (stream) stream.getTracks().forEach(t => t.stop());
+        if (stream) {
+          stream.getTracks().forEach(t => t.stop());
+          stream = null;
+        }
       });
 
-      // Modal geschlossen → Kamera stoppen
-      cameraModal.addEventListener('hidden.bs.modal', () => {
-        const stream = video.srcObject;
-        if (stream) stream.getTracks().forEach(t => t.stop());
+      // 5) stop cam when modal closed
+      cameraModal.addEventListener("hidden.bs.modal", () => {
+        if (stream) {
+          stream.getTracks().forEach(t => t.stop());
+          stream = null;
+        }
         video.srcObject = null;
       });
     </script>
