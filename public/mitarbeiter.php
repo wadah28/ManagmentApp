@@ -32,7 +32,7 @@
       <!-- Vorschau -->
       <img id="preview" class="img-fluid rounded d-none" alt="Preview">
 
-      <!-- Kamera-Modal -->
+      <!-- Kamera-Moda -->
       <div class="modal fade" id="cameraModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
           <div class="modal-content">
