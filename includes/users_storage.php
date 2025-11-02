@@ -3,7 +3,7 @@
 // Saubere, sichere Lese/Schreib-Funktionen für data/users.json
 define('USERS_FILE', __DIR__ . '/../data/users.json');
 
-function load_users(string $path = null) : array {
+function load_users(?string $path = null) : array {
     $path = $path ?? USERS_FILE;
     if (!file_exists($path)) return [];
     $json = @file_get_contents($path);
@@ -12,7 +12,7 @@ function load_users(string $path = null) : array {
     return is_array($arr) ? $arr : [];
 }
 
-function save_users(array $users, string $path = null) : bool {
+function save_users(array $users, ?string $path = null) : bool {
     $path = $path ?? USERS_FILE;
     $dir = dirname($path);
 
