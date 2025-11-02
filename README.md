@@ -4,7 +4,7 @@
 
 ## Getting started
 
-start with : php -d upload_max_filesize=20M -d post_max_size=25M -S <IP>:<PORT>
+start with : php -d upload_max_filesize=20M -d post_max_size=25M -S IP:PORT
 
 To make it easy for you to get started with GitLab, here's a list of recommended next steps.
 
