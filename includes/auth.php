@@ -25,7 +25,7 @@ function require_role(string $role) {
     require_login();
     if (current_role() !== $role) {
         http_response_code(403);
-        echo "Kein Zugriff";
+        require __DIR__ . '/../public/errors/403.php'; // hübsche Seite (siehe unten)
         exit;
     }
 }
