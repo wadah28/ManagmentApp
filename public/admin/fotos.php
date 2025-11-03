@@ -75,7 +75,7 @@ if ($q !== '') {
 }
 
 // sort cards by last upload desc
-usort($byUser, function ($a, $b) {
+uasort($byUser, function ($a, $b) {
     return ($b['last'] <=> $a['last']);
 });
 

@@ -29,7 +29,7 @@ if (empty($_FILES['photos'])) {
  */
 $uploadDir = defined('UPLOAD_DIR_IMG')
     ? UPLOAD_DIR_IMG
-    : __DIR__ . '/../uploads';
+    : __DIR__ . '/uploads';
 
 if (!is_dir($uploadDir)) {
     mkdir($uploadDir, 0777, true);

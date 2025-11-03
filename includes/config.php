@@ -6,7 +6,7 @@
 
 // Optional: Pepper aus ENV (nicht ins Repo!)
 define('PASSWORD_PEPPER', getenv('PASSWORD_PEPPER') ?: '');
-define('UPLOAD_DIR_IMG', __DIR__ . '/../uploads')
+define('UPLOAD_DIR_IMG', __DIR__ . '/../public/uploads')
 
 
 ?>

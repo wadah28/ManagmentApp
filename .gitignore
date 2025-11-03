@@ -16,5 +16,5 @@ vendor/
 .vscode/
 
 # Images
-/uploads/*
-!/uploads/.gitkeep
+/public/uploads/*
+!/public/uploads/.gitkeep
