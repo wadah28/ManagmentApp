@@ -5,45 +5,53 @@ require_once __DIR__ . '/../includes/users_storage.php';
 require_once __DIR__ . '/../includes/functions.php';
 require_once __DIR__ . '/../includes/auth.php';
 
-$error = '';
-$email = '';
+$error    = '';
+$username = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $email = trim($_POST['email'] ?? '');
-    $pass  = $_POST['password'] ?? '';
+    $username = trim($_POST['username'] ?? '');
+    $pass     = $_POST['password'] ?? '';
 
-    if ($email === '') {
-        $error = 'Email darf nicht leer sein.';
+    if ($username === '') {
+        $error = 'Benutzername darf nicht leer sein.';
     } elseif ($pass === '') {
         $error = 'Passwort darf nicht leer sein.';
     } else {
         $users = load_users();
-        if (!isset($users[$email])) {
+        if (!isset($users[$username])) {
             $error = 'Falsche Anmeldedaten.';
         } else {
-            $stored = $users[$email]['password'];
-            $role   = $users[$email]['role'] ?? 'mitarbeiter';
+            $stored   = $users[$username]['password'];
+            $role     = $users[$username]['role'] ?? 'mitarbeiter';
             $login_ok = false;
 
-            $pw_to_check = $pass . (defined('PASSWORD_PEPPER') ? PASSWORD_PEPPER : '');
+            $pepper      = defined('PASSWORD_PEPPER') ? PASSWORD_PEPPER : '';
+            $pw_to_check = $pass . $pepper;
+
+            // aktuelles Hash-Verfahren
             if (password_verify($pw_to_check, $stored)) {
                 $login_ok = true;
+                // ggf. rehashen
                 if (password_needs_rehash($stored, PASSWORD_DEFAULT)) {
-                    $users[$email]['password'] = password_hash($pw_to_check, PASSWORD_DEFAULT);
+                    $users[$username]['password'] = password_hash($pw_to_check, PASSWORD_DEFAULT);
                     save_users($users);
                 }
-            } elseif (strlen($stored) === 64 && hash_equals($stored, hash('sha256', $pass))) {
-                $users[$email]['password'] = password_hash($pass . (defined('PASSWORD_PEPPER') ? PASSWORD_PEPPER : ''), PASSWORD_DEFAULT);
+            }
+            // Legacy-Fall: altes sha256-Hash ohne Pepper
+            elseif (strlen($stored) === 64 && hash_equals($stored, hash('sha256', $pass))) {
+                $users[$username]['password'] = password_hash($pass . $pepper, PASSWORD_DEFAULT);
                 save_users($users);
                 $login_ok = true;
             }
 
             if ($login_ok) {
-                $_SESSION['user'] = ['email' => $email, 'role' => $role];
+                $_SESSION['user'] = ['username' => $username, 'role' => $role];
                 if ($role === 'admin') {
-                    header('Location: admin/index.php'); exit;
+                    header('Location: admin/index.php'); 
+                    exit;
                 } else {
-                    header('Location: mitarbeiter.php'); exit;
+                    header('Location: mitarbeiter.php'); 
+                    exit;
                 }
             } else {
                 $error = 'Falsche Anmeldedaten.';
@@ -71,8 +79,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
   <form action="<?= htmlspecialchars($_SERVER['PHP_SELF'], ENT_QUOTES, 'UTF-8') ?>" method="post" novalidate>
     <div class="mb-3">
-      <label for="email" class="form-label">Email-Adresse</label>
-      <input type="email" class="form-control" id="email" name="email" value="<?= e($email) ?>" placeholder="name@example.com" required>
+      <label for="username" class="form-label">Benutzername</label>
+      <input 
+        type="text" 
+        class="form-control" 
+        id="username" 
+        name="username" 
+        value="<?= e($username) ?>" 
+        placeholder="z.B. max.muster" 
+        required
+      >
     </div>
     <div class="mb-3">
       <label for="password" class="form-label">Passwort</label>

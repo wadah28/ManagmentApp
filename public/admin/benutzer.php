@@ -25,10 +25,10 @@ function count_admins(array $users): int {
     return $c;
 }
 
-$me = current_user_email();
+$me    = current_username();
 $users = load_users();
 
-// Handle POST actions (unchanged core logic)
+// Handle POST actions
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $token = $_POST['csrf'] ?? '';
     if (!hash_equals($csrf, $token)) {
@@ -37,22 +37,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $action = $_POST['action'] ?? '';
 
         if ($action === 'create_user') {
-            $email = trim($_POST['email'] ?? '');
-            $pass  = $_POST['password'] ?? '';
-            $role  = $_POST['role'] ?? 'mitarbeiter';
+            $username = trim($_POST['username'] ?? '');
+            $pass     = $_POST['password'] ?? '';
+            $role     = $_POST['role'] ?? 'mitarbeiter';
 
-            if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
-                $errors[] = 'Bitte gültige Email angeben.';
+            // Sehr einfache Username-Validierung: 3–50 Zeichen, Buchstaben/Zahlen/._-
+            if ($username === '' || !preg_match('/^[A-Za-z0-9._-]{3,50}$/', $username)) {
+                $errors[] = 'Bitte einen gültigen Benutzernamen angeben (3–50 Zeichen, nur Buchstaben, Ziffern, Punkt, Unterstrich, Bindestrich).';
             } elseif (strlen($pass) < 8) {
                 $errors[] = 'Passwort muss mindestens 8 Zeichen lang sein.';
-            } elseif (isset($users[$email])) {
+            } elseif (isset($users[$username])) {
                 $errors[] = 'Benutzer existiert bereits.';
             } else {
                 $pepper = defined('PASSWORD_PEPPER') ? PASSWORD_PEPPER : '';
-                $hash = password_hash($pass . $pepper, PASSWORD_DEFAULT);
-                $users[$email] = ['password' => $hash, 'role' => $role];
+                $hash   = password_hash($pass . $pepper, PASSWORD_DEFAULT);
+                $users[$username] = [
+                    'password' => $hash,
+                    'role'     => $role,
+                ];
                 if (save_users($users)) {
-                    $messages[] = "Benutzer " . e($email) . " angelegt.";
+                    $messages[] = "Benutzer " . e($username) . " angelegt.";
                 } else {
                     $errors[] = 'Fehler beim Speichern.';
                 }
@@ -67,9 +71,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $errors[] = 'Ungültige Rolle.';
             } else {
                 if ($target === $me && $newrole !== 'admin') {
-                    $errors[] = 'Du kannst dich nicht selbst entziehen (Verlust der Admin-Rechte).';
+                    $errors[] = 'Du kannst dir nicht selbst die Admin-Rechte entziehen.';
                 } else {
-                    if ($users[$target]['role'] === 'admin' && $newrole !== 'admin') {
+                    if (($users[$target]['role'] ?? '') === 'admin' && $newrole !== 'admin') {
                         $admins = count_admins($users);
                         if ($admins <= 1) {
                             $errors[] = 'Operation nicht erlaubt: mindestens ein Admin muss bestehen bleiben.';
@@ -134,7 +138,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $users = load_users();
 }
 
-$adminEmail = $me;
+$adminUsername = $me;
 ?>
 <!doctype html>
 <html lang="de">
@@ -156,7 +160,7 @@ $adminEmail = $me;
         <a class="navbar-brand fw-bold" href="./index.php">🧹 Admin</a>
         <div class="ms-auto d-flex align-items-center gap-3">
           <a href="./index.php" class="btn btn-outline-light btn-sm">Dashboard</a>
-          <span class="navbar-text text-white small"><?= htmlspecialchars($adminEmail) ?></span>
+          <span class="navbar-text text-white small"><?= htmlspecialchars($adminUsername) ?></span>
           <a href="../logout.php" class="btn btn-outline-light btn-sm">Logout</a>
         </div>
       </div>
@@ -196,7 +200,7 @@ $adminEmail = $me;
             <div class="col-sm-6">
               <div class="input-group">
                 <span class="input-group-text">🔎</span>
-                <input type="text" id="filterInput" class="form-control" placeholder="Suche nach E-Mail oder Rolle…">
+                <input type="text" id="filterInput" class="form-control" placeholder="Suche nach Benutzername oder Rolle…">
               </div>
             </div>
             <div class="col-sm-6 text-sm-end small text-muted">
@@ -208,7 +212,7 @@ $adminEmail = $me;
             <table class="table table-sm align-middle">
               <thead class="table-light">
                 <tr>
-                  <th style="width:45%">E-Mail</th>
+                  <th style="width:45%">Benutzername</th>
                   <th style="width:20%">Rolle</th>
                   <th class="text-end" style="width:35%">Aktionen</th>
                 </tr>
@@ -217,13 +221,13 @@ $adminEmail = $me;
               <?php if (empty($users)): ?>
                 <tr><td colspan="3" class="text-muted">Keine Benutzer gefunden.</td></tr>
               <?php else: ?>
-                <?php foreach ($users as $email => $data): 
+                <?php foreach ($users as $username => $data):
                   $role = $data['role'] ?? 'mitarbeiter';
                 ?>
-                  <tr data-email="<?= e($email) ?>" data-role="<?= e($role) ?>">
+                  <tr data-username="<?= e($username) ?>" data-role="<?= e($role) ?>">
                     <td>
-                      <?= e($email) ?>
-                      <?php if ($email === $me): ?>
+                      <?= e($username) ?>
+                      <?php if ($username === $me): ?>
                         <span class="badge bg-info text-dark badge-you ms-1">Du</span>
                       <?php endif; ?>
                     </td>
@@ -239,7 +243,7 @@ $adminEmail = $me;
                               class="dropdown-item"
                               data-bs-toggle="modal"
                               data-bs-target="#roleModal"
-                              data-email="<?= e($email) ?>"
+                              data-username="<?= e($username) ?>"
                               data-role="<?= e($role) ?>">
                               Rolle ändern
                             </button>
@@ -249,7 +253,7 @@ $adminEmail = $me;
                               class="dropdown-item"
                               data-bs-toggle="modal"
                               data-bs-target="#resetModal"
-                              data-email="<?= e($email) ?>">
+                              data-username="<?= e($username) ?>">
                               Passwort zurücksetzen
                             </button>
                           </li>
@@ -259,7 +263,7 @@ $adminEmail = $me;
                               class="dropdown-item text-danger"
                               data-bs-toggle="modal"
                               data-bs-target="#deleteModal"
-                              data-email="<?= e($email) ?>">
+                              data-username="<?= e($username) ?>">
                               Löschen
                             </button>
                           </li>
@@ -289,8 +293,9 @@ $adminEmail = $me;
             <input type="hidden" name="action" value="create_user">
 
             <div class="mb-2">
-              <label class="form-label">E-Mail</label>
-              <input type="email" name="email" class="form-control" required>
+              <label class="form-label">Benutzername</label>
+              <input type="text" name="username" class="form-control" required>
+              <div class="form-text">3–50 Zeichen, Buchstaben/Ziffern/._-</div>
             </div>
             <div class="mb-2">
               <label class="form-label">Passwort</label>
@@ -405,40 +410,40 @@ $adminEmail = $me;
         var q = this.value.toLowerCase();
         var rows = document.querySelectorAll('#userTableBody tr');
         rows.forEach(function (tr) {
-          var email = tr.getAttribute('data-email') || '';
-          var role  = tr.getAttribute('data-role') || '';
-          var hit = email.toLowerCase().includes(q) || role.toLowerCase().includes(q);
+          var username = tr.getAttribute('data-username') || '';
+          var role     = tr.getAttribute('data-role') || '';
+          var hit = username.toLowerCase().includes(q) || role.toLowerCase().includes(q);
           tr.style.display = hit ? '' : 'none';
         });
       });
 
-      // Modals: Email/Zustand injizieren
-      var roleModal  = document.getElementById('roleModal');
-      var resetModal = document.getElementById('resetModal');
-      var deleteModal= document.getElementById('deleteModal');
+      // Modals: Username/Zustand injizieren
+      var roleModal   = document.getElementById('roleModal');
+      var resetModal  = document.getElementById('resetModal');
+      var deleteModal = document.getElementById('deleteModal');
 
       roleModal.addEventListener('show.bs.modal', function (ev) {
-        var btn   = ev.relatedTarget;
-        var email = btn.getAttribute('data-email');
-        var role  = btn.getAttribute('data-role') || 'mitarbeiter';
-        document.getElementById('roleTarget').value = email;
-        document.getElementById('roleTargetLabel').value = email;
+        var btn      = ev.relatedTarget;
+        var username = btn.getAttribute('data-username');
+        var role     = btn.getAttribute('data-role') || 'mitarbeiter';
+        document.getElementById('roleTarget').value      = username;
+        document.getElementById('roleTargetLabel').value = username;
         var select = document.getElementById('roleSelect');
         select.value = role;
       });
 
       resetModal.addEventListener('show.bs.modal', function (ev) {
-        var btn   = ev.relatedTarget;
-        var email = btn.getAttribute('data-email');
-        document.getElementById('resetTarget').value = email;
-        document.getElementById('resetTargetLabel').value = email;
+        var btn      = ev.relatedTarget;
+        var username = btn.getAttribute('data-username');
+        document.getElementById('resetTarget').value      = username;
+        document.getElementById('resetTargetLabel').value = username;
       });
 
       deleteModal.addEventListener('show.bs.modal', function (ev) {
-        var btn   = ev.relatedTarget;
-        var email = btn.getAttribute('data-email');
-        document.getElementById('deleteTarget').value = email;
-        document.getElementById('deleteTargetLabel').textContent = email;
+        var btn      = ev.relatedTarget;
+        var username = btn.getAttribute('data-username');
+        document.getElementById('deleteTarget').value          = username;
+        document.getElementById('deleteTargetLabel').textContent = username;
       });
     </script>
   </body>

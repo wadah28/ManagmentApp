@@ -5,7 +5,7 @@ require_once __DIR__ . '/../../includes/auth.php';
 
 require_role('admin'); // only admins
 
-$adminEmail = current_user_email();
+$adminUsername = current_username();
 $dataFile = __DIR__ . '/../../data/uploads.json';
 
 // load upload log
@@ -34,31 +34,31 @@ $filtered = array_filter($entries, function ($e) use ($fromTs, $toTs) {
   return true;
 });
 
-// group by email and also keep flat per user (for gallery)
+// group by username and also keep flat per user (for gallery)
 $byUser = [];
 foreach ($filtered as $e) {
-  $email = $e['user_email'] ?? '';
-  if ($email === '') continue;
-  if (!isset($byUser[$email])) {
-    $byUser[$email] = [
-      'email' => $email,
-      'sets'  => 0,
-      'photos' => 0,
-      'last'  => 0,
-      'files' => [], // flattened for gallery
+  $username = $e['username'] ?? '';
+  if ($username === '') continue;
+  if (!isset($byUser[$username])) {
+    $byUser[$username] = [
+      'username' => $username,
+      'sets'     => 0,
+      'photos'   => 0,
+      'last'     => 0,
+      'files'    => [], // flattened for gallery
     ];
   }
-  $byUser[$email]['sets']++;
+  $byUser[$username]['sets']++;
   $countFiles = is_array($e['files'] ?? null) ? count($e['files']) : 0;
-  $byUser[$email]['photos'] += $countFiles;
+  $byUser[$username]['photos'] += $countFiles;
 
   $ts = strtotime($e['uploaded_at'] ?? '');
-  if ($ts && $ts > $byUser[$email]['last']) $byUser[$email]['last'] = $ts;
+  if ($ts && $ts > $byUser[$username]['last']) $byUser[$username]['last'] = $ts;
 
   // flatten: store each file with stored_name & taken_at
   foreach (($e['files'] ?? []) as $f) {
     if (!is_array($f)) continue;
-    $byUser[$email]['files'][] = [
+    $byUser[$username]['files'][] = [
       'stored_name' => $f['stored_name'] ?? '',
       'taken_at'    => $f['taken_at'] ?? '',
       'uploaded_at' => $e['uploaded_at'] ?? '',
@@ -66,11 +66,11 @@ foreach ($filtered as $e) {
   }
 }
 
-// filter users by search (email contains)
+// filter users by search (username contains)
 if ($q !== '') {
   $qLower = strtolower($q);
   $byUser = array_filter($byUser, function ($u) use ($qLower) {
-    return str_contains(strtolower($u['email']), $qLower);
+    return str_contains(strtolower($u['username']), $qLower);
   });
 }
 
@@ -122,7 +122,7 @@ function h($s)
       <a class="navbar-brand fw-bold" href="./index.php">🧹 Admin</a>
       <div class="ms-auto d-flex align-items-center gap-3">
         <a href="./index.php" class="btn btn-outline-light btn-sm">Dashboard</a>
-        <span class="navbar-text text-white small"><?= h($adminEmail) ?></span>
+        <span class="navbar-text text-white small"><?= h($adminUsername) ?></span>
         <a href="../logout.php" class="btn btn-outline-light btn-sm">Logout</a>
       </div>
     </div>
@@ -132,7 +132,7 @@ function h($s)
     <div class="d-flex flex-wrap justify-content-between align-items-end mb-3">
       <div>
         <h1 class="h4 mb-1">Fotos & Uploads</h1>
-        <small class="text-muted">Nach Person gruppiert, Filter nach Zeitraum</small>
+        <small class="text-muted">Nach Benutzer gruppiert, Filter nach Zeitraum</small>
       </div>
       <?php if ($userView): ?>
         <a href="fotos.php?<?= http_build_query(array_filter(['search' => $q, 'from' => $from, 'to' => $to])) ?>" class="btn btn-secondary btn-sm">← Zur Übersicht</a>
@@ -144,8 +144,8 @@ function h($s)
       <div class="card-body">
         <div class="row g-2">
           <div class="col-md-4">
-            <label class="form-label">Suche (E-Mail)</label>
-            <input type="text" class="form-control" name="search" value="<?= h($q) ?>" placeholder="z.B. user@firma.de">
+            <label class="form-label">Suche (Benutzername)</label>
+            <input type="text" class="form-control" name="search" value="<?= h($q) ?>" placeholder="z.B. max.muster">
           </div>
           <div class="col-md-3">
             <label class="form-label">Von (inkl.)</label>
@@ -166,12 +166,12 @@ function h($s)
       <?php
       $u = $byUser[$userView] ?? null;
       if (!$u) {
-        echo '<div class="alert alert-warning">Keine Daten für diese Person im ausgewählten Zeitraum.</div>';
+        echo '<div class="alert alert-warning">Keine Daten für diesen Benutzer im ausgewählten Zeitraum.</div>';
         $userSets = [];
       } else {
         // alle Sets dieses Users im gefilterten Zeitraum
         $userSets = array_values(array_filter($filtered, function ($e) use ($userView) {
-          return ($e['user_email'] ?? '') === $userView;
+          return ($e['username'] ?? '') === $userView;
         }));
 
         // neueste Sets zuerst (nach uploaded_at)
@@ -189,7 +189,7 @@ function h($s)
           <div class="card-body">
             <div class="d-flex justify-content-between flex-wrap">
               <div>
-                <h5 class="mb-0"><?= h($u['email']) ?></h5>
+                <h5 class="mb-0"><?= h($u['username']) ?></h5>
                 <small class="text-muted">
                   Fotos: <?= (int)$u['photos'] ?> · Sets: <?= (int)$u['sets'] ?>
                   <?php if ($u['last']): ?> · Letzter Upload: <?= date('d.m.Y H:i', $u['last']) ?><?php endif; ?>
@@ -199,7 +199,6 @@ function h($s)
           </div>
         </div>
 
-        <!-- Gallery grid -->
         <!-- Gallery grouped by upload sets -->
         <div class="card border-0 shadow-soft">
           <div class="card-body">
@@ -271,12 +270,12 @@ function h($s)
             <div class="col-sm-6 col-lg-4 col-xl-3">
               <div class="card border-0 shadow-soft card-hover h-100">
                 <div class="card-body d-flex flex-column">
-                  <h6 class="mb-1 text-truncate" title="<?= h($u['email']) ?>"><?= h($u['email']) ?></h6>
+                  <h6 class="mb-1 text-truncate" title="<?= h($u['username']) ?>"><?= h($u['username']) ?></h6>
                   <div class="text-muted small mb-2">
                     Fotos: <?= (int)$u['photos'] ?> · Sets: <?= (int)$u['sets'] ?>
                   </div>
                   <div class="mt-auto d-grid gap-2">
-                    <a class="btn btn-primary btn-sm" href="fotos.php?<?= http_build_query(array_filter(['user' => $u['email'], 'search' => $q, 'from' => $from, 'to' => $to])) ?>">
+                    <a class="btn btn-primary btn-sm" href="fotos.php?<?= http_build_query(array_filter(['user' => $u['username'], 'search' => $q, 'from' => $from, 'to' => $to])) ?>">
                       Ansehen
                     </a>
                   </div>

@@ -1,5 +1,4 @@
 <?php
-// includes/auth.php
 if (session_status() === PHP_SESSION_NONE) session_start();
 
 function is_logged_in(): bool {
@@ -7,11 +6,11 @@ function is_logged_in(): bool {
 }
 
 function current_role(): string {
-    return $_SESSION['user']['role'] ??" ";
+    return $_SESSION['user']['role'] ?? "";
 }
 
-function current_user_email(): string {
-    return $_SESSION['user']['email'] ?? " ";
+function current_username(): string {
+    return $_SESSION['user']['username'] ?? "";
 }
 
 function require_login(string $redirect = 'anmelden.php') {
@@ -25,7 +24,7 @@ function require_role(string $role) {
     require_login();
     if (current_role() !== $role) {
         http_response_code(403);
-        require __DIR__ . '/../public/errors/403.php'; // hübsche Seite (siehe unten)
+        require __DIR__ . '/../public/errors/403.php';
         exit;
     }
 }

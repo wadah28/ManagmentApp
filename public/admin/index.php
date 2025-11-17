@@ -17,8 +17,8 @@ if (is_file($dataFile)) {
     $json = file_get_contents($dataFile);
     $uploads = json_decode($json, true) ?: [];
 }
-$uploadCount = count($uploads);
-$adminEmail = current_user_email();
+$uploadCount   = count($uploads);
+$adminUsername = current_username();
 ?>
 <!doctype html>
 <html lang="de">
@@ -33,7 +33,7 @@ $adminEmail = current_user_email();
       <div class="container-fluid">
         <a class="navbar-brand fw-bold" href="#">Admin Dashboard</a>
         <div class="d-flex">
-          <span class="navbar-text text-white me-3"><?= htmlspecialchars($adminEmail) ?></span>
+          <span class="navbar-text text-white me-3"><?= htmlspecialchars($adminUsername) ?></span>
           <a href="../logout.php" class="btn btn-outline-light btn-sm">Logout</a>
         </div>
       </div>
